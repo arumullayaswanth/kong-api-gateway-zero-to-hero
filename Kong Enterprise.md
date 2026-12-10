@@ -130,6 +130,7 @@
 
 **19. APIs are slow only during peak traffic. What would you check?**  
 **A:** I’d check p95/p99 latency, saturation, slow queries, connection pools, and downstream calls. Then I’d apply rate limiting, caching, pagination, or scaling based on the actual bottleneck.
+
 ---
 
 ## Supposed mTLS Traffic Flow — Banking Partner API
