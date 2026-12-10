@@ -74,10 +74,10 @@
 
 ## Kong & Microservices Fintech Scenario Q&A
 
-**1. A client sends a valid JWT but changes `X-Tenant-Id` to access another tenant. How do you prevent this?**  
+## **1. A client sends a valid JWT but changes `X-Tenant-Id` to access another tenant. How do you prevent this?**  
 **A:** I’d never trust identity headers directly from the client. Kong validates the token and passes verified identity to the backend, and the backend must confirm that the requested resource belongs to that tenant. Critical authorization cannot rely on Kong alone.
 
-**2. You run three Kong replicas, but each user can exceed the intended rate limit. Why?**  
+## **2. You run three Kong replicas, but each user can exceed the intended rate limit. Why?**  
 **A:** With `policy: local`, every replica keeps separate counters. I’d use Rate Limiting Advanced with shared Redis and an appropriate limit key, such as Consumer or tenant ID, so all replicas enforce the same limit.
 
 **3. Redis becomes unavailable during payment traffic. What should happen?**  
