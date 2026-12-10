@@ -52,55 +52,20 @@
 | P2 – Advanced protection  | HMAC Auth, Bot Detection, CORS, Kafka Log, Canary Release                                                         |
 | P3 – Optional             | Proxy Caching, Request Transformer, Response Transformer, AI PII Sanitizer                                        |
 
-## **4. Example FinTech API architecture**
 
-[Fact Sheets | FusionFabric Cloud Connectivity](https://images.openai.com/static-rsc-4/F--PQRFoW709CCmd2Bx31tZgbUiX9BY40wu-7FIiRBLtEMDhR0lo9YcHy2lgdxXfKw8opxoyoEt5dV61UH2La2hK_9PLlsiPXKyg4D3oA394oC5pkvge5qrw_DTZKBydlYHdCfRX8b2SEX1jERdmQ-fC0rCNG9WAb97E-fXBCL0?purpose=inline)
+| Production layer | Plugins to use | How I’d use them in this fintech app |
+|---|---|---|
+| **User authentication** | **OIDC/JWT**, OAuth2 Introspection | Validate customer/admin access tokens. Use introspection only where immediate token revocation is required. |
+| **Partner authentication** | **mTLS + Key Auth/HMAC** | Validate banking-partner certificates and signed requests. |
+| **Authorization** | **ACL + OPA** | ACL for broad Consumer/group access; OPA for tenant, role, and operation-level policies. Services must still verify tenant ownership. |
+| **Request protection** | **OAS Validation/Request Validator, JSON Threat Protection, Request Size Limiting** | Reject invalid payment requests, malicious JSON, and oversized bodies before they reach services. |
+| **Edge security** | **CORS, IP Restriction, Bot Detection** | Restrict production browser origins, protect admin/partner endpoints, and block abusive clients. |
+| **Traffic protection** | **Rate Limiting Advanced + Service Protection** | Per-consumer/tenant limits using shared Redis, plus an absolute backend traffic ceiling. |
+| **Backend integration** | **Request/Response Transformer, Upstream OAuth, TLS Metadata Headers** | Strip spoofed identity headers, pass verified identity, and authenticate Kong to protected upstreams. |
+| **Deployment** | **Canary Release** | Send 5% traffic to a new version, monitor it, then increase traffic or roll back. |
+| **Caching** | **Proxy Caching Advanced** | Cache only reference data such as currencies. Never cache balances, transactions, PII, or authorization responses. |
+| **Observability** | **Prometheus, OpenTelemetry, HTTP/Kafka Log** | Metrics, distributed traces, and centralized logs with credentials and PII redacted. |
 
-[developer.fusionfabric.cloud](https://developer.fusionfabric.cloud/docs/cloud-connectivity/api-gateway-fact-sheets.html?utm_source=chatgpt.com)
+### Production request flow
 
-```
-Mobile App / Web App / Merchant / Banking Partner
-                       |
-                       v
-                AWS CloudFront
-                       |
-                       v
-                 AWS WAF
-                       |
-                       v
-               Load Balancer
-                       |
-                       v
-                Kong Gateway
-                       |
-          +------------+------------+
-          |            |            |
-       JWT/OIDC     Rate Limit    ACL / mTLS
-          |            |            |
-          +------------+------------+
-                       |
-                Request Validator
-                       |
-          +------------+-------------+
-          |            |             |
-          v            v             v
-     User Service  Payment Service  Account Service
-          |            |             |
-          v            v             v
-       Database     Payment DB    Banking Systems
-
-                       |
-                       v
-             Observability Layer
-          Prometheus / Grafana / OTel
-```
-
-**Important FinTech considerations:**
-
-- Never treat Kong authentication as a replacement for payment authorization and business-level fraud checks.
-- Do not cache payment transactions, account balances, or sensitive customer responses.
-- Keep audit logs, protect sensitive information, and restrict access to the Kong Admin API.
-- Use idempotency keys and transaction-level safeguards in the payment services to prevent duplicate transactions.
-- Plugin availability and licensing depend on your Kong Gateway edition, version, and subscription.
-
-**My recommendation:** Prepare JWT, OAuth 2.0/OIDC, ACL, mTLS, HMAC, Rate Limiting Advanced, Request Validator, IP Restriction, Prometheus, and OpenTelemetry first. These are especially important topics for a Kong Engineer working on a FinTech platform.
+**Client → CloudFront/WAF → Kong → Authentication → Authorization → Payload/Schema Validation → Rate Limiting → Microservice → Logs/Metrics/Traces**
