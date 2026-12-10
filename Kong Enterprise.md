@@ -45,13 +45,12 @@
 
 ## **3. My recommended implementation priority**
 
-| Priority                  | Plugins / capabilities                                                                                            |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| P0 – Must implement       | JWT, OAuth 2.0 or OIDC, ACL, Rate Limiting Advanced, Request Validator, IP Restriction, Mutual TLS where required |
-| P1 – Production readiness | Prometheus, OpenTelemetry, HTTP Log, Upstream Timeout, Request Size Limiting                                      |
-| P2 – Advanced protection  | HMAC Auth, Bot Detection, CORS, Kafka Log, Canary Release                                                         |
-| P3 – Optional             | Proxy Caching, Request Transformer, Response Transformer, AI PII Sanitizer                                        |
+1. **Phase 1 — Foundation:** OIDC/JWT, ACL, CORS, request validation, shared Redis rate limiting, correlation ID, and observability.
+2. **Phase 2 — Partner and policy security:** mTLS, Key Auth/HMAC, OPA, IP Restriction, Upstream OAuth, and Backend Transformers.
+3. **Phase 3 — Traffic control:** Service Protection, Bot Detection, Canary Release, and carefully scoped caching.
+4. **Phase 4 — Hardening:** Failure testing, credential rotation, log-redaction verification, load testing, alerts, and rollback runbooks.
 
+---
 
 | Production layer | Plugins to use | How I’d use them in this fintech app |
 |---|---|---|
@@ -70,65 +69,65 @@
 
 **Client → CloudFront/WAF → Kong → Authentication → Authorization → Payload/Schema Validation → Rate Limiting → Microservice → Logs/Metrics/Traces**
 
-## Kong Fintech Scenario Q&A
+
+---
+
+## Kong & Microservices Fintech Scenario Q&A
 
 **1. A client sends a valid JWT but changes `X-Tenant-Id` to access another tenant. How do you prevent this?**  
-**A:** I’d never trust identity headers directly from the client. Kong should validate the token and pass verified claims to the backend, which must also confirm that the requested resource belongs to that tenant. Critical authorization cannot rely on Kong alone.
+**A:** I’d never trust identity headers directly from the client. Kong validates the token and passes verified identity to the backend, and the backend must confirm that the requested resource belongs to that tenant. Critical authorization cannot rely on Kong alone.
 
 **2. You run three Kong replicas, but each user can exceed the intended rate limit. Why?**  
 **A:** With `policy: local`, every replica keeps separate counters. I’d use Rate Limiting Advanced with shared Redis and an appropriate limit key, such as Consumer or tenant ID, so all replicas enforce the same limit.
 
 **3. Redis becomes unavailable during payment traffic. What should happen?**  
-**A:** I’d first check the gateway’s configured failure behavior and alert on the Redis failure. For normal traffic, a controlled fail-open policy may preserve availability, but sensitive operations may require fail-closed behavior. The decision must be based on business risk and load-tested—not left as an accidental default.
+**A:** I’d check the configured failure behavior and alert on the Redis failure. Normal traffic may fail open to preserve availability, while sensitive operations may require fail-closed behavior. The decision should be based on business risk and load-tested.
 
 **4. A partner sends valid credentials but requests an operation outside its contract. How do you handle it?**  
-**A:** Authentication proves the partner’s identity; ACL or OPA then checks whether that identity can perform the operation. I’d reject unauthorized requests with **403**, while invalid or missing credentials return **401**.
+**A:** Authentication proves the partner’s identity, while ACL or OPA checks whether it can perform that operation. Invalid or missing credentials return **401**; valid credentials without permission return **403**.
 
 **5. A payment API receives invalid JSON and unexpected fields. Do you let the backend handle it?**  
-**A:** I’d use request-size limiting, JSON threat protection, and OAS/request validation at Kong to reject malformed traffic early. The backend still performs business validation, such as amount limits, account status, and duplicate-payment checks.
+**A:** I’d use request-size limiting, JSON threat protection, and OAS/request validation at Kong to reject malformed traffic early. The backend still performs business validation such as amount limits, account status, and duplicate-payment checks.
 
 **6. A bank requires mTLS and short-lived OAuth tokens for core-banking APIs. How do you design this?**  
-**A:** Kong can authenticate the partner using mTLS and validate its request credentials. For the outbound connection, Upstream OAuth can obtain or reuse the required OAuth token before calling the bank. Certificates and secrets must come from managed secret storage with a rotation plan.
+**A:** Kong authenticates the partner using mTLS and validates its request credentials. For outbound calls, Upstream OAuth obtains or reuses the required token before calling the bank. Certificates and secrets must be stored securely with a rotation plan.
 
 **7. You deploy payment-service v2 and errors increase. How do you limit the impact?**  
-**A:** I’d use canary routing to send a small percentage of traffic to v2 while monitoring error rate, latency, and business failures. If the health criteria fail, I’d shift traffic back to v1 immediately rather than waiting for a full deployment rollback.
+**A:** I’d use canary routing to send a small percentage of traffic to v2 while monitoring error rate, latency, and business failures. If health checks fail, I’d immediately shift traffic back to v1.
 
 **8. The business asks to cache every GET response to improve performance. What do you say?**  
-**A:** I’d reject caching for balances, transactions, tokens, PII, and tenant-specific authorization responses because of leakage and stale-data risks. I’d cache only approved public or reference data with explicit cache keys, TTLs, and invalidation rules.
+**A:** I’d reject caching for balances, transactions, tokens, PII, and tenant-specific authorization responses because of data-leakage and stale-data risks. I’d cache only approved public or reference data with explicit cache keys, TTLs, and invalidation rules.
 
 **9. Logs contain authorization tokens and customer account details. What would you change?**  
-**A:** I’d stop logging sensitive headers and bodies, redact PII, restrict log access, and define retention. Correlation IDs should connect Kong and service logs without exposing credentials or financial data.
+**A:** I’d stop logging sensitive headers and bodies, redact PII, restrict log access, and define retention policies. Correlation IDs should connect Kong and service logs without exposing credentials or financial data.
 
-**10. Users report random payment failures, but Kong returns mostly 200 responses. How do you investigate?**  
-**A:** I’d trace requests using the correlation ID and inspect upstream status, latency, retries, and business-level failures—not just the response returned to the client. A request can be HTTP 200 at the edge while the downstream workflow is delayed or has failed.
+**10. Users report intermittent payment failures, but Kong mostly returns HTTP 200. How do you investigate?**  
+**A:** I’d use correlation IDs to follow logs, metrics, and traces across Kong and the services. I’d check upstream status, latency, retries, Kafka/DLQ, and business transaction status. HTTP 200 at the edge does not guarantee that the downstream workflow completed successfully.
 
-1. **Q: A downstream microservice is unavailable. What do you do?**  
-   **A:** I’d use a timeout, circuit breaker, and limited retries with backoff for safe operations. If the call still fails, I’d return a controlled error or process it asynchronously instead of blocking the whole system.
+**11. A downstream microservice is unavailable. What do you do?**  
+**A:** I’d use a timeout, circuit breaker, and limited retries with backoff for safe operations. If the call still fails, I’d return a controlled error or process it asynchronously instead of blocking the entire system.
 
-2. **Q: A client retries a payment request. How do you prevent duplicate processing?**  
-   **A:** I’d use an idempotency key with a unique database constraint. If the same key arrives again, I’d return the original result without repeating the payment.
+**12. A client retries a payment request. How do you prevent duplicate processing?**  
+**A:** I’d use an idempotency key with a unique database constraint. If the same key arrives again, I’d return the original result without repeating the payment.
 
-3. **Q: A transaction spans multiple microservices. How do you maintain consistency?**  
-   **A:** I’d use the Saga pattern, where each service completes a local transaction. If a later step fails, compensating actions undo the earlier steps.
+**13. A transaction spans multiple microservices. How do you maintain consistency?**  
+**A:** I’d use the Saga pattern, where each service completes a local transaction. If a later step fails, compensating actions undo the earlier steps.
 
-4. **Q: The database update succeeds, but publishing the Kafka event fails. How do you fix it?**  
-   **A:** I’d use the transactional outbox pattern: save the business data and event in one database transaction. A separate relay publishes the event reliably.
+**14. The database update succeeds, but publishing the Kafka event fails. How do you fix it?**  
+**A:** I’d use the transactional outbox pattern: save the business data and event in one database transaction. A separate relay publishes the event reliably.
 
-5. **Q: An operation takes several minutes. Should the API wait?**  
-   **A:** No. I’d accept the request, publish an event, and return **202 Accepted** with a tracking ID. The client can check the status later.
+**15. An operation takes several minutes. Should the API wait?**  
+**A:** No. I’d accept the request, publish an event, and return **202 Accepted** with a tracking ID. The client can check the status later.
 
-6. **Q: Kafka delivers the same event twice. How do you handle it?**  
-   **A:** I’d make the consumer idempotent by storing and checking the event ID. Repeated events would be ignored, while poison messages would go to a DLQ after limited retries.
+**16. Kafka delivers the same event twice. How do you handle it?**  
+**A:** I’d make the consumer idempotent by storing and checking the event ID. Repeated events would be ignored, while poison messages would go to a DLQ after limited retries.
 
-7. **Q: A new API version breaks existing consumers. How do you prevent this?**  
-   **A:** I’d prefer backward-compatible, additive changes and use consumer contract tests. For breaking changes, I’d introduce a new version and deprecate the old one gradually.
+**17. A new API version breaks existing consumers. How do you prevent this?**  
+**A:** I’d prefer backward-compatible, additive changes and use consumer contract tests. For breaking changes, I’d introduce a new version and deprecate the old one gradually.
 
-8. **Q: One service needs data owned by another service. Can it query that service’s database?**  
-   **A:** No, that creates tight coupling. I’d use an API or events, and build a separate read model if a query needs data from multiple services.
+**18. One service needs data owned by another service. Can it query that service’s database?**  
+**A:** No, that creates tight coupling. I’d use an API or events, and build a separate read model if a query needs data from multiple services.
 
-9. **Q: APIs are slow only during peak traffic. What would you check?**  
-   **A:** I’d check p95/p99 latency, saturation, slow queries, connection pools, and downstream calls. Then I’d apply rate limiting, caching, pagination, or scaling based on the actual bottleneck.
-
-10. **Q: A request fails across Kong and several services. How do you debug it?**  
-    **A:** I’d use the correlation ID to follow logs, metrics, and distributed traces. Then I’d determine whether the failure came from Kong, authentication, a service, Kafka, or a downstream dependency.
+**19. APIs are slow only during peak traffic. What would you check?**  
+**A:** I’d check p95/p99 latency, saturation, slow queries, connection pools, and downstream calls. Then I’d apply rate limiting, caching, pagination, or scaling based on the actual bottleneck.
 
