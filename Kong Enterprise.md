@@ -135,22 +135,6 @@
 
 ## Supposed mTLS Traffic Flow — Banking Partner API
 
-1. **Client certificate:** The banking partner calls the API over HTTPS and presents its client certificate. The partner securely holds the matching private key.
-
-2. **TLS reaches ALB:** ALB terminates the external HTTPS connection. We must configure client-certificate forwarding or verification correctly so Kong receives a cryptographically verified certificate identity—not a header anyone can spoof.
-
-3. **Kong verifies identity:** The **Mutual TLS Authentication** plugin validates the certificate against a trusted CA and configured trust/revocation policy, then maps it to a partner **Consumer**.
-
-4. **Application authentication:** Kong can additionally validate JWT, Key Auth, or HMAC. A valid certificate alone does not authorize every operation.
-
-5. **Authorization and protection:** ACL/OPA checks partner permissions and tenant scope, followed by rate limiting and request validation.
-
-6. **Backend call:** Kong forwards securely to the payment service. The backend still verifies tenant ownership, amount, account status, and idempotency.
-
-7. **Response:** Invalid or missing client certificates normally fail the TLS handshake. An authenticated partner without permission receives **403**.
-
-**Yes, you understood the main idea.** One correction: it is usually **not just comparing two certificate files**. The client must also prove it owns the certificate’s **private key**.
-
 ### Example
 
 1. **Client setup:** Your banking partner creates a private key and client certificate.  
