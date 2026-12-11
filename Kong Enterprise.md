@@ -154,3 +154,28 @@
 **Valid certificate + private-key proof + authorization = access.**
 
 ---
+
+**ACL = Access Control List.** Simply: **“Who is allowed to access this API?”**
+
+### Normal office example
+
+A company has two logged-in users:
+
+- **Ravi** belongs to the `employees` group.
+- **Priya** belongs to the `admins` group.
+
+Kong protects two APIs:
+
+| API | Allowed group | Ravi | Priya |
+|---|---|---|---|
+| `/reports` | `employees`, `admins` | Allowed | Allowed |
+| `/admin/delete-user` | `admins` only | **403 Forbidden** | Allowed |
+
+Both users may have valid login tokens, but only Priya can access the admin API.
+
+**Remember:**
+- **JWT/login** answers: **“Who are you?”**
+- **ACL** answers: **“Are you allowed to access this?”**
+
+In Kong, we add users/applications as **Consumers**, assign them to groups, and configure the ACL plugin on a Service or Route. For example, the delete-user Route allows only `admins`.
+
