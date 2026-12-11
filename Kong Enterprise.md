@@ -137,24 +137,18 @@
 
 ### Example
 
-1. **Client setup:** Your banking partner creates a private key and client certificate.  
-   - Private key stays secret on the client side.
-   - The certificate is signed by a trusted CA, or you register that specific certificate on your side.
-
-2. **Your setup:** You configure Kong/ALB to trust that **CA or registered client certificate**. You never need the client’s private key.
-
-3. **Client makes an HTTPS request:**
+1. **Client makes an HTTPS request:**
    - Your server sends its server certificate, and the client verifies your identity.
    - Your server asks for the client certificate.
    - The client sends its certificate and uses its private key to prove ownership during the TLS handshake.
 
-4. **Your side verifies:**
+2. **Your side verifies:**
    - Is the certificate trusted?
    - Is it expired or revoked?
    - Did the client prove possession of the private key?
    - Which partner identity does it represent?
 
-5. **Access:** If verification succeeds, Kong maps the identity to a Consumer and applies ACL/OPA and other checks. Only then can the request reach the backend.
+3. **Access:** If verification succeeds, Kong maps the identity to a Consumer and applies ACL/OPA and other checks. Only then can the request reach the backend.
 
 **Simple rule:**  
 **Valid certificate + private-key proof + authorization = access.**
