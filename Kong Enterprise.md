@@ -179,3 +179,29 @@ Both users may have valid login tokens, but only Priya can access the admin API.
 
 In Kong, we add users/applications as **Consumers**, assign them to groups, and configure the ACL plugin on a Service or Route. For example, the delete-user Route allows only `admins`.
 
+---
+## IP Restriction in Kong
+
+**IP Restriction allows or blocks requests based on the client’s IP address.**
+
+### Bank application example
+
+Your bank admin API should be accessible only from the office network:
+
+- Office public IP range: `203.0.113.0/24`
+- Employee connected through office/VPN → **allowed**
+- Request from any other IP → **403 Forbidden**
+
+Example configuration:
+
+```yaml
+plugins:
+  - name: ip-restriction
+    route: admin-api
+    config:
+      allow:
+        - 203.0.113.0/24
+```
+
+We can also use `deny` to block specific IPs while allowing others.
+
