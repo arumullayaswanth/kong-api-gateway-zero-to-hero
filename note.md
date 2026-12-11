@@ -1,5 +1,4 @@
-
-1. JWT – JSON Web Token
+## 1. JWT – JSON Web Token
 JWT verifies the identity of a user or application using a signed token.
 
 Banking application example
@@ -19,7 +18,7 @@ Remember:
 
 JWT answers: "Is this token valid, and which identity does it represent?"
 
-2. OpenID Connect (OIDC)
+## 2. OpenID Connect (OIDC)
 OIDC authenticates users through an identity provider (IdP).
 
 Banking application example
@@ -34,7 +33,7 @@ Remember:
 
 OIDC answers: "Has this user successfully authenticated through our identity provider?"
 
-3. OAuth 2.0 Authentication
+## 3. OAuth 2.0 Authentication
 OAuth 2.0 allows applications to access APIs using access tokens without sharing user passwords.
 
 Banking application example
