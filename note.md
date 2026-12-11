@@ -1,178 +1,263 @@
-## 1. JWT – JSON Web Token
-JWT verifies the identity of a user or application using a signed token.
+# Kong Gateway Plugins
 
-Banking application example
+## 1. Authentication and Authorization
 
-A customer logs into your banking application with their username and password.
-1. The authentication service validates the credentials.
-2. It generates a JWT token.
-3. The customer sends an API request with that token.
-4. Kong validates the token's signature, expiration and configured claims.
-5. If valid, Kong allows the request to continue to the backend.
-Example:
+### 1. JWT -- JSON Web Token
+
+**What it does:** JWT validates a signed token presented by a client.
+Kong can verify the token and identify the associated Consumer,
+depending on the configured JWT credentials and claims.
+
+**example**
+
+A customer logs into your banking application.
+
+1.  The authentication service validates the customer's username and
+    password.
+2.  It issues a signed JWT.
+3.  The customer calls the account-balance API and sends the token.
+4.  Kong validates the token's signature and configured claims,
+    including expiration where applicable.
+5.  If validation succeeds, Kong allows the request to continue to the
+    backend.
+
+Example request:
+
+``` http
 GET /api/account/balance
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...
+Authorization: Bearer <JWT_TOKEN>
+```
 
+**Remember:** JWT answers: **"Is this token valid, and which identity
+does it represent?"**
 
-Remember:
+------------------------------------------------------------------------
 
-JWT answers: "Is this token valid, and which identity does it represent?"
+### 2. OpenID Connect (OIDC)
 
-## 2. OpenID Connect (OIDC)
-OIDC authenticates users through an identity provider (IdP).
+**What it does:** OpenID Connect is an identity layer built on OAuth
+2.0. It enables users to authenticate through an identity provider
+(IdP).
 
-Banking application example
+**example**
 
 Your company uses Keycloak or Okta for employee login.
-1. Employee opens the banking admin portal.
-2. The portal redirects the employee to Keycloak.
-3. Employee logs in using corporate credentials.
-4. Keycloak authenticates the employee and issues tokens.
-5. Kong validates the OIDC authentication and allows access based on the configured identity and authorization rules.
-Remember:
 
-OIDC answers: "Has this user successfully authenticated through our identity provider?"
+1.  An employee opens the banking admin portal.
+2.  The portal redirects the employee to the identity provider.
+3.  The employee signs in using corporate credentials.
+4.  The identity provider authenticates the employee and issues tokens.
+5.  Kong uses the configured OIDC integration to validate the identity
+    and apply the relevant access policy.
 
-## 3. OAuth 2.0 Authentication
-OAuth 2.0 allows applications to access APIs using access tokens without sharing user passwords.
+**Remember:** OIDC answers: **"Has this user successfully authenticated
+through our identity provider?"**
 
-Banking application example
+------------------------------------------------------------------------
 
-A third-party payment application needs access to your bank's payment API.
-1. The third-party application requests authorization.
-2. Your authorization server verifies its client credentials and permissions.
-3. It issues an access token.
-4. The application sends that token to Kong.
-5. Kong validates the token or uses the configured OAuth integration to authorize access.
-Example:
+### 3. OAuth 2.0 Authentication
+
+**What it does:** OAuth 2.0 enables an application to obtain an access
+token and access APIs within the permissions granted to it. OAuth 2.0 is
+an authorization framework; it is not, by itself, a user-authentication
+protocol.
+
+**example**
+
+A third-party payment application needs access to your bank's payment
+API.
+
+1.  The application requests authorization from the bank's authorization
+    server.
+2.  The authorization server verifies the client and requested
+    permissions.
+3.  It issues an access token.
+4.  The application sends the token with its API request.
+5.  Kong validates the token using the configured authentication
+    integration or policy.
+
+Example request:
+
+``` http
 POST /api/payments
-Authorization: Bearer ACCESS_TOKEN
+Authorization: Bearer <ACCESS_TOKEN>
+```
 
+**Remember:** OAuth 2.0 answers: **"Does this application have
+permission to access this resource?"**
 
-Remember:
+------------------------------------------------------------------------
 
-OAuth 2.0 answers: "Does this application have permission to access this resource?"
+### 4. Key Authentication
 
-4. Key Authentication
-Key Authentication verifies requests using an API key.
+**What it does:** Key Authentication checks an API key supplied by a
+client and associates it with a configured Kong Consumer.
 
-Banking application example
+**example**
 
 Your bank provides a payment API to a merchant.
-1. The bank creates an API key for the merchant.
-2. The merchant stores the API key securely.
-3. Every API request includes the key.
-4. Kong checks whether the key belongs to a valid Consumer.
-5. If valid, Kong allows the request.
-Example:
+
+1.  The bank creates a Consumer and API key for the merchant.
+2.  The merchant stores the key securely.
+3.  Each API request includes the key.
+4.  Kong checks whether the key belongs to a valid Consumer.
+5.  If the key is valid, the request can continue, subject to other
+    policies.
+
+Example request:
+
+``` http
 GET /api/payments
-apikey: merchant-12345
+apikey: <MERCHANT_API_KEY>
+```
 
+**Remember:** Key Authentication answers: **"Does this application have
+a valid API key?"**
 
-Remember:
+------------------------------------------------------------------------
 
-Key Authentication answers: "Does this application have a valid API key?"
+### 5. ACL -- Access Control List
 
-5. ACL – Access Control List
-ACL controls which Consumers or Consumer groups can access specific APIs.
+**What it does:** ACL controls which Consumer groups can access a
+protected Service or Route.
 
-Banking application example
+**example**
 
-Your bank has two groups:
-- employees
-- admins
-API	Allowed group	Employee	Admin
-/reports	employees, admins	Allowed	Allowed
-/admin/delete-user	admins	403 Forbidden	Allowed
+Your bank has two Consumer groups: `employees` and `admins`.
 
-1. Both users authenticate successfully.
-2. Kong identifies their Consumers.
-3. ACL checks their assigned groups.
-4. Only authorized groups can access the protected API.
-Remember:
+  API                    Allowed group           Employee        Admin
+  ---------------------- ----------------------- --------------- ---------
+  `/reports`             `employees`, `admins`   Allowed         Allowed
+  `/admin/delete-user`   `admins` only           403 Forbidden   Allowed
 
-ACL answers: "Is this Consumer allowed to access this API?"
+1.  Both users authenticate successfully.
+2.  Kong identifies their Consumers.
+3.  The ACL plugin checks the Consumer's group.
+4.  Only Consumers in an allowed group can access the protected API.
 
-6. HMAC Authentication
-HMAC Authentication verifies requests using a cryptographic signature generated with a shared secret.
+**Remember:** - Authentication answers: **"Who are you?"** - ACL
+answers: **"Are you allowed to access this API?"**
 
-Banking application example
+In Kong, create Consumers, assign them to groups, and configure the ACL
+plugin on the relevant Service or Route.
+
+------------------------------------------------------------------------
+
+### 6. HMAC Authentication
+
+**What it does:** HMAC authentication verifies a request signature
+generated using a shared secret. It can help establish that the request
+was signed by a party possessing the secret and that signed request
+components have not changed.
+
+**example**
 
 A payment partner sends a transaction request to your bank.
-1. Your bank and payment partner share a secret key.
-2. The partner creates a signature using the request details.
-3. The signature is sent with the API request.
-4. Kong recalculates and verifies the signature.
-5. If the signature is valid, the request is accepted.
-Example:
+
+1.  Your bank and the payment partner share a secret.
+2.  The partner calculates a signature from the configured request
+    components.
+3.  The partner sends the request with the signature and required
+    authentication headers.
+4.  Kong recalculates and verifies the signature.
+5.  If verification succeeds, the request can continue.
+
+Example header (illustrative):
+
+``` http
 POST /api/payment
-X-Authorization-Signature: generated-signature
+Authorization: <HMAC_AUTHORIZATION_VALUE>
+```
 
+**Remember:** HMAC answers: **"Was this request signed using the
+expected shared secret, and do the signed components match?"**
 
-Remember:
+------------------------------------------------------------------------
 
-HMAC answers: "Has this request been signed using the expected secret, and has its signed content remained intact?"
+### 7. Mutual TLS Authentication (mTLS)
 
-7. Mutual TLS Authentication (mTLS)
-mTLS verifies both the server and client using TLS certificates.
+**What it does:** Mutual TLS verifies both sides of a TLS connection
+using certificates.
 
-Banking application example
+**example**
 
 Your bank communicates with another bank to process payments.
-1. Your bank presents its server certificate.
-2. The partner verifies your bank's certificate.
-3. Your bank requests the partner's client certificate.
-4. The partner presents its certificate and proves possession of its private key.
-5. Kong verifies the certificate against its configured trust requirements.
-6. If valid, Kong identifies the partner and allows the request to continue.
-Remember:
-- Normal TLS: Client verifies the server.
-- Mutual TLS: Client and server verify each other.
-Simple rule:
 
-Valid certificate + private-key proof + authorization = access.
+1.  Your bank presents its server certificate.
+2.  The partner verifies your bank's certificate.
+3.  Your bank requests the partner's client certificate.
+4.  The partner presents its certificate and proves possession of the
+    corresponding private key during the TLS handshake.
+5.  Kong verifies the certificate against its configured trust
+    requirements.
+6.  Kong can identify the partner and apply authorization policies
+    before forwarding the request.
 
-2. Security Plugins
-8. IP Restriction
-IP Restriction allows or blocks API requests based on the client's IP address.
+**Remember:** - Normal TLS: The client verifies the server. - Mutual
+TLS: Both sides authenticate each other.
 
-Banking application example
+**Simple rule:** Valid certificate + proof of private-key possession +
+authorization = access.
+
+------------------------------------------------------------------------
+
+## 2. Security Plugins
+
+### 8. IP Restriction
+
+**What it does:** IP Restriction allows or blocks requests based on the
+source IP address Kong sees.
+
+**example**
 
 Your bank's admin API should only be accessible from the office network.
-- Office IP: 203.0.113.0/24
-- Employee connected through office/VPN → Allowed.
-- Request from an external IP → Blocked.
-Example configuration:
+
+-   Office IP range: `203.0.113.0/24`
+-   Employee connected through the approved office/VPN egress IP:
+    allowed.
+-   Request from an unapproved IP: blocked.
+
+Illustrative configuration:
+
+``` yaml
 plugins:
   - name: ip-restriction
     route: admin-api
     config:
       allow:
         - 203.0.113.0/24
+```
 
+You can also configure denied IP addresses or ranges. Ensure Kong is
+correctly configured to identify the real client IP when traffic passes
+through a load balancer or reverse proxy.
 
-Remember:
+**Remember:** IP Restriction answers: **"From which IP addresses can
+clients access this API?"**
 
-IP Restriction answers: "From which IP addresses can users access this API?"
+------------------------------------------------------------------------
 
-9. CORS – Cross-Origin Resource Sharing
-CORS controls which websites are allowed to make browser-based requests to your APIs.
+### 9. CORS -- Cross-Origin Resource Sharing
 
-Banking application example
+**What it does:** CORS controls which browser origins are permitted to
+make cross-origin requests to an API.
 
-Your banking frontend runs at:
+**example**
 
-https://bank.example.com
+Your banking frontend runs at `https://bank.example.com`, while your API
+runs at `https://api.example.com`.
 
-Your backend API runs at:
+1.  The frontend sends an API request.
+2.  The browser applies the CORS rules and may send a preflight request.
+3.  Kong returns the configured CORS headers.
+4.  If the origin and requested method/headers are allowed, browser
+    JavaScript can access the response.
+5.  Otherwise, the browser blocks the frontend from accessing the
+    response.
 
-https://api.example.com
-1. The frontend sends an API request.
-2. The browser checks the CORS policy.
-3. Kong adds the configured CORS response headers.
-4. If the frontend origin is allowed, the browser permits access to the response.
-5. If not, the browser blocks frontend JavaScript from accessing it.
-Example:
+Illustrative configuration:
+
+``` yaml
 plugins:
   - name: cors
     config:
@@ -182,53 +267,76 @@ plugins:
         - GET
         - POST
       credentials: true
+```
 
+**Remember:** CORS answers: **"Which browser-based origins may access my
+API?"**
 
-Remember:
+CORS is not authentication and does not replace API security controls.
 
-CORS answers: "Which browser-based origins are allowed to access my API?"
+------------------------------------------------------------------------
 
-Note: CORS is not authentication or a replacement for API security.
+### 10. Bot Detection
 
-10. Bot Detection
-Bot Detection identifies requests that appear to come from automated bots rather than normal users.
+**What it does:** Bot Detection identifies requests that match
+configured patterns associated with automated clients or unwanted bots.
+Exact detection behavior depends on the plugin and its configuration.
 
-Banking application example
+**example**
 
-An attacker creates a bot that continuously tries to access your banking APIs.
-1. The bot sends automated requests.
-2. Kong checks requests against the configured bot-detection rules.
-3. Suspicious requests are identified.
-4. Kong blocks requests matching configured detection rules.
-Remember:
+An attacker runs automated scripts against your banking APIs.
 
-Bot Detection answers: "Does this request appear to come from an unwanted automated bot?"
+1.  Automated clients send repeated requests.
+2.  Kong evaluates requests using the configured bot-detection rules.
+3.  Requests matching unwanted bot patterns are identified.
+4.  Kong applies the configured action, such as blocking or allowing the
+    request.
 
-11. Request Size Limiting
-Request Size Limiting restricts the maximum size of incoming API requests.
+**Remember:** Bot Detection answers: **"Does this request match patterns
+associated with an unwanted automated bot?"**
 
-Banking application example
+------------------------------------------------------------------------
 
-Your bank's payment API accepts JSON requests with a maximum configured size of 1 MB.
-1. A customer submits a payment request.
-2. Kong checks the request body size.
-3. If it is within the configured limit, the request continues.
-4. If it exceeds the limit, Kong rejects it.
-Remember:
+### 11. Request Size Limiting
 
-Request Size Limiting answers: "How much data can a client send to my API?"
+**What it does:** Request Size Limiting restricts the maximum size of
+incoming request bodies.
 
-12. Rate Limiting Advanced
-Rate Limiting Advanced controls how many API requests a client can make within a specified period.
+**example**
 
-Banking application example
+Your payment API accepts JSON requests up to a configured size.
 
-Your bank allows each customer to make 100 API requests per minute.
-1. Customer sends API requests.
-2. Kong tracks the request count using the configured identifier and policy.
-3. The first 100 requests are allowed.
-4. The 101st request is rejected until the limit resets.
-Example:
+1.  A customer submits a payment request.
+2.  Kong checks the request body size.
+3.  If the body is within the configured limit, the request continues.
+4.  If it exceeds the limit, Kong rejects it.
+
+**Remember:** Request Size Limiting answers: **"How much data can a
+client send to my API?"**
+
+------------------------------------------------------------------------
+
+### 12. Rate Limiting Advanced
+
+**What it does:** Rate Limiting Advanced controls how many requests a
+client can make during a configured time window. It supports
+configurable identifiers and policies.
+
+**example**
+
+Your bank allows a Consumer to make 100 requests per minute to a
+particular API.
+
+1.  A customer sends API requests.
+2.  Kong tracks the request count using the configured identifier and
+    policy.
+3.  Requests within the limit are allowed.
+4.  Requests beyond the limit are rejected until the applicable window
+    allows more requests.
+
+Illustrative configuration (verify fields against your Kong version):
+
+``` yaml
 plugins:
   - name: rate-limiting-advanced
     config:
@@ -238,163 +346,217 @@ plugins:
         - 60
       identifier: consumer
       strategy: redis
+```
 
+**Remember:** Rate Limiting answers: **"How many requests can a client
+make within a given time?"**
 
-Remember:
+------------------------------------------------------------------------
 
-Rate Limiting answers: "How many requests can a client make within a given time?"
+### 13. Request Validator
 
-13. Request Validator
-Request Validator checks whether incoming API requests follow the expected structure and validation rules.
+**What it does:** Request Validator checks incoming requests against
+configured validation rules, such as expected body structure and fields.
 
-Banking application example
+**example**
 
-Your payment API expects:
+Your payment API expects a request like this:
+
+``` json
 {
   "account_id": "ACC123",
   "amount": 5000,
   "currency": "INR"
 }
+```
 
+1.  The customer sends a payment request.
+2.  Kong validates it against the configured schema or rules.
+3.  If required fields are missing or values have invalid types, Kong
+    rejects the request.
+4.  Valid requests continue to the backend.
 
-1. Customer sends a payment request.
-2. Kong validates the request against the configured schema.
-3. If required fields are missing or the data types are incorrect, Kong rejects it.
-4. Valid requests continue to the backend.
-Remember:
+**Remember:** Request Validator answers: **"Does the incoming request
+follow the expected structure and validation rules?"**
 
-Request Validator answers: "Is the incoming request structured correctly?"
+------------------------------------------------------------------------
 
-3. Traffic Management Plugins
-14. Proxy Caching
-Proxy Caching stores API responses temporarily so repeated requests can be served without calling the backend every time.
+## 3. Traffic Management
 
-Banking application example
+### 14. Proxy Caching
+
+**What it does:** Proxy Caching stores eligible API responses
+temporarily so repeated requests can be served from cache instead of
+calling the backend every time.
+
+**example**
 
 Your banking application provides a list of supported currencies.
-1. Customer requests /api/currencies.
-2. Kong forwards the request to the backend.
-3. Kong caches the response.
-4. Another customer requests the same resource.
-5. Kong serves the cached response if it is still valid.
-Remember:
 
-Proxy Caching answers: "Can I serve this response from cache instead of calling the backend?"
+1.  A customer requests `/api/currencies`.
+2.  Kong forwards the request to the backend.
+3.  Kong caches the eligible response according to the configured cache
+    policy.
+4.  Another customer requests the same resource.
+5.  Kong can serve the cached response while it remains valid.
 
-Important: Avoid caching sensitive customer balances or payment information unless the caching policy is explicitly designed to protect user-specific data.
+**Remember:** Proxy Caching answers: **"Can I serve this response from
+cache instead of calling the backend?"**
 
-15. Upstream Timeout
-Upstream Timeout defines how long Kong waits for the backend service to respond.
+Avoid caching sensitive customer balances, personal information, or
+payment responses unless the caching design explicitly protects
+user-specific data and has been security-reviewed.
 
-Banking application example
+------------------------------------------------------------------------
 
-Your payment service normally responds within 3 seconds.
-1. Customer submits a payment.
-2. Kong forwards the request to the payment service.
-3. The backend becomes slow.
-4. Kong waits for the configured timeout.
-5. If the backend does not respond within that period, Kong returns a timeout error.
-Example:
-upstream:
-  name: payment-service
-  targets:
-    - target: payment-service:8080
+### 15. Upstream Timeout
 
-  slots: 100
+**What it does:** Upstream timeout settings define how long Kong waits
+for the upstream service during connection, sending, and reading
+operations.
 
+**example**
 
-Configure connection, write and read timeouts on the Kong Service.
+Your payment service normally responds within three seconds.
 
-Remember:
+1.  A customer submits a payment.
+2.  Kong forwards the request to the payment service.
+3.  The backend becomes slow.
+4.  Kong waits according to the configured timeout.
+5.  If the relevant timeout is exceeded, Kong returns a timeout error.
 
-Upstream Timeout answers: "How long should Kong wait for the backend?"
+Illustrative Service configuration:
 
-16. Canary Release
-Canary Release gradually sends a percentage of traffic to a new application version.
+``` yaml
+services:
+  - name: payment-service
+    url: http://payment-service:8080
+    connect_timeout: 5000
+    write_timeout: 10000
+    read_timeout: 10000
+```
 
-Banking application example
+**Remember:** Upstream Timeout answers: **"How long should Kong wait for
+the backend?"**
 
-Your payment service currently runs version 1.0. You want to deploy version 2.0.
-1. Version 1.0 receives 90% of traffic.
-2. Version 2.0 receives 10% of traffic.
-3. You monitor errors, latency and performance.
-4. If everything works, increase version 2.0 traffic.
-5. If issues occur, route traffic back to version 1.0.
-Canary traffic distribution
-Version 1.0
-90%
+------------------------------------------------------------------------
 
+### 16. Canary Release
 
+**What it does:** Canary deployment gradually shifts a portion of
+traffic to a new application version so the team can evaluate it before
+sending all traffic to it.
 
-Version 2.0
-10%
+**example**
 
+Your payment service currently runs version 1.0, and you want to deploy
+version 2.0.
 
+1.  Version 1.0 receives 90% of traffic.
+2.  Version 2.0 receives 10% of traffic.
+3.  Your team monitors errors, latency, and business metrics.
+4.  If the new version performs well, increase its traffic gradually.
+5.  If problems occur, shift traffic back to version 1.0.
 
+Example traffic split:
 
-Remember:
+  Version         Traffic
+  ------------- ---------
+  Version 1.0         90%
+  Version 2.0         10%
 
-Canary Release answers: "How can I safely introduce a new application version without moving all traffic at once?"
+**Remember:** Canary Release answers: **"How can I introduce a new
+application version gradually instead of moving all traffic at once?"**
 
-Note: Kong can implement this using traffic-splitting capabilities and plugins such as Proxying and traffic-routing configurations. Canary is not necessarily a single standalone plugin.
+A canary release is a deployment strategy, not necessarily one
+standalone Kong plugin. It can be implemented using suitable upstreams,
+load-balancing/traffic-splitting capabilities, routes, or deployment
+tooling.
 
-17. Request Termination
-Request Termination immediately stops a request and returns a configured response without forwarding it to the backend.
+------------------------------------------------------------------------
 
-Banking application example
+### 17. Request Termination
+
+**What it does:** Request Termination stops a request at Kong and
+returns a configured response without forwarding it to the upstream
+service.
+
+**example**
 
 Your bank temporarily disables money transfers for maintenance.
-1. Customer calls /api/transfers.
-2. Kong receives the request.
-3. Request Termination responds with HTTP 503.
-4. The backend payment service never receives the request.
-Example:
+
+1.  A customer calls `/api/transfers`.
+2.  Kong receives the request.
+3.  Request Termination returns an HTTP 503 response.
+4.  The payment backend does not receive the request.
+
+Illustrative configuration:
+
+``` yaml
 plugins:
   - name: request-termination
     config:
       status_code: 503
       message: "Payment service temporarily unavailable"
+```
 
+**Remember:** Request Termination answers: **"Can I stop this request at
+the API Gateway itself?"**
 
-Remember:
+------------------------------------------------------------------------
 
-Request Termination answers: "Can I stop this request at the API Gateway itself?"
+## 4. Transformation Plugins
 
-4. Transformation Plugins
-18. Request Transformer
-Request Transformer modifies incoming API requests before forwarding them to the backend.
+### 18. Request Transformer
 
-Banking application example
+**What it does:** Request Transformer modifies an incoming request
+before Kong forwards it to the backend. It can add, remove, or replace
+configured headers, query parameters, and other supported request
+components.
 
-Your backend requires an additional internal header called X-Source-System.
-1. Client sends a payment request.
-2. Kong receives the request.
-3. Request Transformer adds the required header.
-4. Kong forwards the modified request to the backend.
-Example:
+**example**
+
+Your backend requires an internal header called `X-Source-System`.
+
+1.  The client sends a payment request.
+2.  Kong receives the request.
+3.  Request Transformer adds the required header.
+4.  Kong forwards the modified request to the backend.
+
+Illustrative configuration:
+
+``` yaml
 plugins:
   - name: request-transformer
     config:
       add:
         headers:
           - "X-Source-System:Kong-Gateway"
+```
 
+**Remember:** Request Transformer answers: **"How can I modify the
+incoming request before it reaches my backend?"**
 
-Remember:
+------------------------------------------------------------------------
 
-Request Transformer answers: "How can I modify the incoming request before it reaches my backend?"
+### 19. Response Transformer
 
-19. Response Transformer
-Response Transformer modifies backend responses before returning them to the client.
+**What it does:** Response Transformer modifies the backend response
+before Kong returns it to the client.
 
-Banking application example
+**example**
 
-Your backend returns internal debugging headers that should not be exposed to customers.
-1. Customer requests account details.
-2. Backend sends its response to Kong.
-3. Response Transformer removes internal headers.
-4. Kong returns the modified response to the customer.
-Example:
+Your backend returns internal debugging headers that should not be
+exposed to customers.
+
+1.  A customer requests account details.
+2.  The backend sends its response to Kong.
+3.  Response Transformer removes configured internal headers.
+4.  Kong returns the modified response to the customer.
+
+Illustrative configuration:
+
+``` yaml
 plugins:
   - name: response-transformer
     config:
@@ -402,100 +564,138 @@ plugins:
         headers:
           - "X-Internal-Server"
           - "X-Debug-Info"
+```
 
+**Remember:** Response Transformer answers: **"How can I modify the
+backend response before sending it to the client?"**
 
-Remember:
+------------------------------------------------------------------------
 
-Response Transformer answers: "How can I modify the backend response before sending it to the client?"
+## 5. Logging Plugins
 
-5. Logging Plugins
-20. HTTP Log
-HTTP Log sends API request and response information to an external HTTP logging endpoint.
+### 20. HTTP Log
 
-Banking application example
+**What it does:** HTTP Log sends configured API request/response log
+information to an external HTTP endpoint.
 
-Your bank wants to send API Gateway logs to a centralized logging service.
-1. Customer calls a payment API.
-2. Kong processes the request.
-3. HTTP Log collects configured request/response metadata.
-4. Kong sends the log to your logging endpoint.
-5. Your logging system stores and analyzes it.
-Remember:
+**example**
 
-HTTP Log answers: "How can I send API logs to an external HTTP endpoint?"
+Your bank sends API Gateway logs to a centralized logging service.
 
-21. Kafka Log
-Kafka Log sends API Gateway logs to an Apache Kafka topic.
+1.  A customer calls a payment API.
+2.  Kong processes the request.
+3.  HTTP Log prepares the configured log information.
+4.  Kong sends the log to the external HTTP endpoint.
+5.  Your logging system stores and analyzes it.
 
-Banking application example
+**Remember:** HTTP Log answers: **"How can I send API logs to an
+external HTTP endpoint?"**
+
+Be careful not to log credentials, access tokens, card data, or other
+sensitive information.
+
+------------------------------------------------------------------------
+
+### 21. Kafka Log
+
+**What it does:** Kafka Log publishes configured API Gateway log
+information to an Apache Kafka topic.
+
+**example**
 
 Your bank uses Kafka for centralized event processing.
-1. Customer makes a payment API request.
-2. Kong processes the request.
-3. Kafka Log publishes the configured log information to Kafka.
-4. Kafka consumers read the events.
-5. Your monitoring or analytics systems process the information.
+
+1.  A customer makes a payment API request.
+2.  Kong processes the request.
+3.  Kafka Log publishes the configured log information to Kafka.
+4.  Kafka consumers read the events.
+5.  Your monitoring or analytics systems process the information.
+
 Example architecture:
-Client → Kong API Gateway
 
-Kafka Log Plugin
-
+``` text
+Client
+  |
+  v
+Kong API Gateway
+  |
+  v
+Kafka Log
+  |
+  v
 Apache Kafka Topic
+  |
+  +--> Log processing
+  |
+  +--> Analytics
+```
 
-ELK
-Log analysis
+**Remember:** Kafka Log answers: **"How can I publish API logs into
+Kafka for further processing?"**
 
-Analytics
-Event processing
+------------------------------------------------------------------------
 
+## 6. Monitoring and Observability
 
+### 22. Prometheus
 
-Remember:
+**What it does:** Kong's Prometheus integration exposes metrics that a
+Prometheus server can scrape and monitor.
 
-Kafka Log answers: "How can I publish API logs into Kafka for further processing?"
-
-6. Monitoring Plugins
-22. Prometheus
-Prometheus exposes Kong metrics so Prometheus can scrape and monitor API Gateway performance.
-
-Banking application example
+**example**
 
 Your bank wants to monitor API traffic and errors.
-1. Customers make API requests.
-2. Kong generates metrics.
-3. Prometheus collects metrics from Kong's metrics endpoint.
-4. Grafana displays dashboards.
-5. Your team monitors request rates, latency and errors.
+
+1.  Customers make API requests.
+2.  Kong exposes supported metrics.
+3.  Prometheus scrapes the metrics endpoint.
+4.  Grafana displays dashboards using the collected metrics.
+5.  Your team monitors request rates, latency, and errors.
+
 Example architecture:
+
+``` text
 Kong Gateway
      |
      v
-Prometheus Plugin
+Prometheus Metrics Endpoint
      |
      v
 Prometheus Server
      |
      v
 Grafana Dashboard
+```
 
+**Remember:** Prometheus answers: **"How can I collect and monitor Kong
+performance metrics?"**
 
-Remember:
+------------------------------------------------------------------------
 
-Prometheus answers: "How can I collect and monitor Kong performance metrics?"
+### 23. OpenTelemetry
 
-23. OpenTelemetry
-OpenTelemetry helps generate and export telemetry data such as traces and metrics to observability platforms.
+**What it does:** OpenTelemetry provides a standard way to generate and
+export telemetry, including traces, metrics, and logs. Kong's supported
+OpenTelemetry integration can export configured telemetry to an
+observability pipeline.
 
-Banking application example
+**example**
 
 Your payment request travels through multiple microservices.
-1. Customer calls the payment API.
-2. Kong receives the request.
-3. The request goes through the payment service.
-4. The payment service calls the database and other services.
-5. OpenTelemetry helps correlate the request across these components using trace context.
-6. Your observability platform displays the distributed trace.
+
+1.  A customer calls the payment API.
+2.  Kong receives the request and propagates or creates trace context as
+    configured.
+3.  The request travels through the payment service and account service.
+4.  Telemetry data is exported through the configured OpenTelemetry
+    pipeline.
+5.  Your observability platform displays the distributed trace.
+6.  Your team can investigate which component contributed to latency or
+    failure.
+
 Example architecture:
+
+``` text
 Customer
    |
    v
@@ -516,25 +716,34 @@ Telemetry
 OpenTelemetry Collector
    |
    v
-Jaeger / Grafana Tempo
+Jaeger / Grafana Tempo / Other Backend
+```
 
+**Remember:** OpenTelemetry answers: **"Where is my request spending
+time, and which service is causing the delay or failure?"**
 
-Remember:
+------------------------------------------------------------------------
 
-OpenTelemetry answers: "Where is my request spending time, and which service is causing the delay or failure?"
+### 24. Datadog
 
-24. Datadog
-Datadog integration sends Kong metrics and monitoring information to the Datadog observability platform.
+**What it does:** Datadog integration allows Kong metrics and monitoring
+information to be collected by the Datadog observability platform. The
+exact setup may use an Agent, integration, or supported exporter.
 
-Banking application example
+**example**
 
-Your DevOps team wants to monitor Kong in a centralized Datadog dashboard.
-1. Kong processes customer API requests.
-2. Kong exposes metrics.
-3. Datadog Agent or the configured integration collects them.
-4. Datadog displays request rates, latency and errors.
-5. Your team configures alerts for unusual behavior.
-Example:
+Your DevOps team wants to monitor Kong in a centralized Datadog
+dashboard.
+
+1.  Kong processes customer API requests.
+2.  Kong exposes metrics or telemetry.
+3.  The configured Datadog Agent or integration collects the data.
+4.  Datadog displays request rates, latency, and errors.
+5.  Your team configures dashboards and alerts for unusual behavior.
+
+Example architecture:
+
+``` text
 Kong Gateway
      |
      v
@@ -544,9 +753,11 @@ Datadog Agent / Integration
 Datadog Platform
      |
      v
-Dashboard + Alerts
+Dashboards + Alerts
+```
 
+**Remember:** Datadog answers: **"How can I monitor Kong and
+troubleshoot API performance using Datadog?"**
 
-Remember:
+------------------------------------------------------------------------
 
-Datadog answers: "How can I monitor Kong and troubleshoot API performance using Datadog?"
