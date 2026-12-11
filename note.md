@@ -121,14 +121,13 @@ a valid API key?"**
 **What it does:** ACL controls which Consumer groups can access a
 protected Service or Route.
 
-**example**
 
 Your bank has two Consumer groups: `employees` and `admins`.
 
-  API                    Allowed group           Employee        Admin
-  ---------------------- ----------------------- --------------- ---------
-  `/reports`             `employees`, `admins`   Allowed         Allowed
-  `/admin/delete-user`   `admins` only           403 Forbidden   Allowed
+| API | Allowed group | Ravi | Priya |
+|---|---|---|---|
+| `/reports` | `employees`, `admins` | Allowed | Allowed |
+| `/admin/delete-user` | `admins` only | **403 Forbidden** | Allowed |
 
 1.  Both users authenticate successfully.
 2.  Kong identifies their Consumers.
@@ -138,8 +137,7 @@ Your bank has two Consumer groups: `employees` and `admins`.
 **Remember:** - Authentication answers: **"Who are you?"** - ACL
 answers: **"Are you allowed to access this API?"**
 
-In Kong, create Consumers, assign them to groups, and configure the ACL
-plugin on the relevant Service or Route.
+In Kong, we add users/applications as **Consumers**, assign them to groups, and configure the ACL plugin on a Service or Route. For example, the delete-user Route allows only `admins`.
 
 ------------------------------------------------------------------------
 
@@ -179,25 +177,24 @@ expected shared secret, and do the signed components match?"**
 **What it does:** Mutual TLS verifies both sides of a TLS connection
 using certificates.
 
-**example**
+### Example
 
-Your bank communicates with another bank to process payments.
+1. **Client makes an HTTPS request:**
+   - Your server sends its server certificate, and the client verifies your identity.
+   - Your server asks for the client certificate.
+   - The client sends its certificate and uses its private key to prove ownership during the TLS handshake.
 
-1.  Your bank presents its server certificate.
-2.  The partner verifies your bank's certificate.
-3.  Your bank requests the partner's client certificate.
-4.  The partner presents its certificate and proves possession of the
-    corresponding private key during the TLS handshake.
-5.  Kong verifies the certificate against its configured trust
-    requirements.
-6.  Kong can identify the partner and apply authorization policies
-    before forwarding the request.
+2. **Your side verifies:**
+   - Is the certificate trusted?
+   - Is it expired or revoked?
+   - Did the client prove possession of the private key?
+   - Which partner identity does it represent?
 
-**Remember:** - Normal TLS: The client verifies the server. - Mutual
-TLS: Both sides authenticate each other.
+3. **Access:** If verification succeeds, Kong maps the identity to a Consumer and applies ACL/OPA and other checks. Only then can the request reach the backend.
 
-**Simple rule:** Valid certificate + proof of private-key possession +
-authorization = access.
+**Simple rule:**  
+**Valid certificate + private-key proof + authorization = access.**
+
 
 ------------------------------------------------------------------------
 
