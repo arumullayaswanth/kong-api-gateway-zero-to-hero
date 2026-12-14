@@ -65,87 +65,87 @@ In our current repository, **OIDC is not configured**; we currently use Kong’s
 
 ### 3. OAuth 2.0 Authentication
 
-**What it does:** OAuth 2.0 enables an application to obtain an access
-token and access APIs within the permissions granted to it. OAuth 2.0 is
-an authorization framework; it is not, by itself, a user-authentication
-protocol.
+- OAuth 2.0 is a delegated authorization framework. Instead of sharing a password, a client obtains an access token from an authorization server and sends that token to the API. Kong checks the token and its permissions before forwarding the request.
 
-**example**
+### Bank application example
 
-A third-party payment application needs access to your bank's payment
-API.
+A partner backend wants to call the payment API:
 
-1.  The application requests authorization from the bank's authorization
-    server.
-2.  The authorization server verifies the client and requested
-    permissions.
-3.  It issues an access token.
-4.  The application sends the token with its API request.
-5.  Kong validates the token using the configured authentication
-    integration or policy.
+1. The partner authenticates using its client credentials.
+2. The authorization server issues an access token with a limited scope, such as `payments:write`.
+3. The partner calls:
 
-Example request:
-
-``` http
-POST /api/payments
-Authorization: Bearer <ACCESS_TOKEN>
+```http
+POST /v1/payments
+Authorization: Bearer <access-token>
 ```
 
-**Remember:** OAuth 2.0 answers: **"Does this application have
-permission to access this resource?"**
+4. Kong validates the token and required permissions.
+5. A valid token is forwarded to the payment service. An invalid or expired token gets **401 Unauthorized**. A valid token without the required scope gets **403 Forbidden**.
+
+The backend must still validate tenant ownership, amount limits, and idempotency.
+
+### Common flows
+
+- **Authorization Code with PKCE:** User-facing web and mobile applications.
+- **Client Credentials:** Service-to-service communication without a user.
+- **Implicit and Password grants:** Avoid for new applications.
+
+### OAuth 2.0 vs OIDC
+
+- **OAuth 2.0:** Provides delegated access using access tokens.
+- **OIDC:** Adds standardized login and user identity, including an ID token.
 
 ------------------------------------------------------------------------
 
 ### 4. Key Authentication
 
-**What it does:** Key Authentication checks an API key supplied by a
-client and associates it with a configured Kong Consumer.
+### Q: What is Key Authentication in Kong?
 
-**example**
+**A:** Key Authentication is Kong’s **API-key authentication plugin**. Each client sends an API key, normally in the `apikey` header. Kong checks the key against its configured credentials and identifies the associated **Consumer**.
 
-Your bank provides a payment API to a merchant.
+### Example
 
-1.  The bank creates a Consumer and API key for the merchant.
-2.  The merchant stores the key securely.
-3.  Each API request includes the key.
-4.  Kong checks whether the key belongs to a valid Consumer.
-5.  If the key is valid, the request can continue, subject to other
-    policies.
+A reporting service calls:
 
-Example request:
-
-``` http
-GET /api/payments
-apikey: <MERCHANT_API_KEY>
+```http
+GET /v1/reports
+apikey: <its-api-key>
 ```
 
-**Remember:** Key Authentication answers: **"Does this application have
-a valid API key?"**
+- Valid key → Kong identifies the Consumer and forwards the request.
+- Missing or invalid key → **401 Unauthorized**.
+- The key identifies the caller; it does not automatically grant every permission.
+
+Once the caller is identified, Kong can apply consumer-specific rate limits and ACLs.
+
+### Key Auth vs JWT
+
+- **Key Auth:** Long-lived static credential, simple for service-to-service calls.
+- **JWT:** Signed, short-lived token containing claims such as issuer, expiry, and tenant.
 
 ------------------------------------------------------------------------
 
 ### 5. ACL -- Access Control List
 
-**What it does:** ACL controls which Consumer groups can access a
-protected Service or Route.
+- ACL is a Kong authorization plugin that controls **which Consumers or Consumer groups can access a Service or Route**. It runs after authentication.
 
+- **JWT / Key Auth:** “Who are you?”
+- **ACL:** “Are you allowed to access this API?”
 
-Your bank has two Consumer groups: `employees` and `admins`.
+### Bank example
 
-| API | Allowed group | Ravi | Priya |
+Ravi and Priya both log in successfully:
+
+| API | Allowed group | Ravi (`customers`) | Priya (`bank-admins`) |
 |---|---|---|---|
-| `/reports` | `employees`, `admins` | Allowed | Allowed |
-| `/admin/delete-user` | `admins` only | **403 Forbidden** | Allowed |
+| `/accounts/balance` | `customers`, `bank-admins` | Allowed | Allowed |
+| `/admin/freeze-account` | `bank-admins` | **403 Forbidden** | Allowed |
 
-1.  Both users authenticate successfully.
-2.  Kong identifies their Consumers.
-3.  The ACL plugin checks the Consumer's group.
-4.  Only Consumers in an allowed group can access the protected API.
+Ravi has a valid token, but ACL blocks the admin API before it reaches the backend.
 
-**Remember:** - Authentication answers: **"Who are you?"** - ACL
-answers: **"Are you allowed to access this API?"**
+**Key point:** A valid token alone does not grant access. The authenticated Consumer must belong to an allowed group.
 
-In Kong, we add users/applications as **Consumers**, assign them to groups, and configure the ACL plugin on a Service or Route. For example, the delete-user Route allows only `admins`.
 
 ------------------------------------------------------------------------
 
