@@ -33,9 +33,9 @@ does it represent?"**
 
 ------------------------------------------------------------------------
 
-### 2. OpenID Connect (OIDC)
+### 2. OpenID Connect (OIDC) / What is OpenID Connect (OIDC), and how is it used with Kong?
 
-**A:** OIDC is an authentication layer built on top of **OAuth 2.0**. OAuth 2.0 handles authorization, while OIDC standardizes user login and identity using an **ID token**.
+OIDC is an authentication layer built on top of **OAuth 2.0**. OAuth 2.0 handles authorization, while OIDC standardizes user login and identity using an **ID token**.
 
 The Kong OIDC plugin integrates with identity providers such as Keycloak, Okta, Azure AD, or Auth0. Depending on configuration, Kong validates tokens, checks the issuer, audience, signature, and expiry, and then allows access to the backend.
 
@@ -55,6 +55,29 @@ The Kong OIDC plugin integrates with identity providers such as Keycloak, Okta, 
 - **Access token:** Used to access protected APIs.
 
 **Interview answer:**  
+“OIDC provides standards-based authentication and SSO through an external identity provider. It avoids storing user passwords in Kong or the application. Kong validates the identity and token claims before forwarding authorized requests.”
+
+In our current repository, **OIDC is not configured**; we currently use Kong’s JWT authentication plugin.
+
+**A:** OIDC is an authentication layer built on top of **OAuth 2.0**. OAuth 2.0 handles authorization, while OIDC standardizes user login and identity using an **ID token**.
+
+The Kong OIDC plugin integrates with identity providers such as Keycloak, Okta, Azure AD, or Auth0. Depending on configuration, Kong validates tokens, checks the issuer, audience, signature, and expiry, and then allows access to the backend.
+
+### Bank application example
+
+1. A customer opens the banking application.
+2. The application redirects the customer to the identity provider.
+3. The customer completes login and MFA.
+4. The identity provider returns an ID token and access token.
+5. Kong validates the required token before allowing API access.
+
+### OIDC vs JWT
+
+- **OIDC:** Authentication protocol and login flow.
+- **JWT:** Token format often used by OIDC.
+- **ID token:** Describes who the user is.
+- **Access token:** Used to access protected APIs.
+  
 “OIDC provides standards-based authentication and SSO through an external identity provider. It avoids storing user passwords in Kong or the application. Kong validates the identity and token claims before forwarding authorized requests.”
 
 In our current repository, **OIDC is not configured**; we currently use Kong’s JWT authentication plugin.
